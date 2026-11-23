@@ -24,9 +24,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         setupStatusBar()
         loadNotes()
+        if notes.isEmpty {
+            let screen = NSScreen.main
+            let sf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+            let defaultNote = Note(
+                text: "# Welcome to Post-It\n\nClick to edit this note.\nPress Space or Enter to render markdown.\n\n- **bold**\n- *italic*\n- `code`\n- lists",
+                colorHex: "#FFE66D",
+                x: Double(sf.midX - 140),
+                y: Double(sf.midY - 110),
+                width: 280,
+                height: 220
+            )
+            notes.append(defaultNote)
+            persistNotes()
+        }
         for note in notes {
             createWindow(for: note)
         }
+        // Bring the app to the foreground once so the user sees something
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

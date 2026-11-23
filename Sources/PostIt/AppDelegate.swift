@@ -1,12 +1,9 @@
 import AppKit
 
-@main
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    var statusItem: NSStatusItem!
+    var statusItem: NSStatusItem?
     var windows: [NoteWindow] = []
     var notes: [Note] = []
-    var colorPickerWindow: NSWindow?
-    var colorPickerTarget: NoteWindow?
 
     let defaultColors: [(name: String, hex: String)] = [
         ("Classic Yellow", "#FFE66D"),
@@ -24,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         setupStatusBar()
         loadNotes()
+
         if notes.isEmpty {
             let screen = NSScreen.main
             let sf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -38,10 +36,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notes.append(defaultNote)
             persistNotes()
         }
+
         for note in notes {
             createWindow(for: note)
         }
-        // Bring the app to the foreground once so the user sees something
+
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -53,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func setupStatusBar() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let btn = statusItem.button {
+        if let btn = statusItem?.button {
             btn.image = NSImage(systemSymbolName: "note.text", accessibilityDescription: "Post-It")
             btn.image?.isTemplate = true
         }
@@ -109,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         quitItem.target = self
         menu.addItem(quitItem)
 
-        statusItem.menu = menu
+        statusItem?.menu = menu
     }
 
     // MARK: Notes
@@ -157,7 +156,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         picker.setTarget(self)
         picker.setAction(#selector(colorPicked(_:)))
         picker.makeKeyAndOrderFront(nil)
-        // make it visible
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -173,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func toggleImageMode() {
         let newState = !(notes.first?.imageMode ?? false)
         for w in windows { w.setImageMode(newState) }
-        if let item = statusItem.menu?.items.first(where: { $0.title.hasPrefix("Image Mode") }) {
+        if let item = statusItem?.menu?.items.first(where: { $0.title.hasPrefix("Image Mode") }) {
             item.state = newState ? .on : .off
         }
         persistNotes()
@@ -182,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func togglePin() {
         let newState = !(notes.first?.isPinned ?? true)
         for w in windows { w.setPinned(newState) }
-        if let item = statusItem.menu?.items.first(where: { $0.title == "Keep on Top" }) {
+        if let item = statusItem?.menu?.items.first(where: { $0.title == "Keep on Top" }) {
             item.state = newState ? .on : .off
         }
         persistNotes()
@@ -229,7 +227,6 @@ class NoteWindow: NSObject {
         }
 
         window.makeKeyAndOrderFront(nil)
-        // re-apply level so pinned stays on top
         window.level = note.isPinned ? .floating : .normal
     }
 
@@ -261,7 +258,6 @@ class NoteWindow: NSObject {
     }
 
     func persist() {
-        // sync note from view
         note.text = view.note.text
         note.x = Double(window.frame.origin.x)
         note.y = Double(window.frame.origin.y)

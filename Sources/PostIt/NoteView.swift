@@ -11,13 +11,13 @@ class NoteView: NSView {
     private let titleBarHeight: CGFloat = 26
 
     private let editor: EditableTextView
-    private let rendered: NSTextView
+    private let rendered: NonInteractiveTextView
 
     init(note: Note) {
         self.note = note
         self.imageMode = note.imageMode
         self.editor = EditableTextView()
-        self.rendered = NSTextView()
+        self.rendered = NonInteractiveTextView()
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = .clear
@@ -44,6 +44,8 @@ class NoteView: NSView {
         rendered.backgroundColor = .clear
         rendered.drawsBackground = false
         rendered.isHidden = false
+        rendered.isEditable = false
+        rendered.isSelectable = false
 
         addSubview(rendered)
         addSubview(editor)
@@ -77,6 +79,7 @@ class NoteView: NSView {
             editor.isHidden = false
             rendered.isHidden = true
             window?.makeFirstResponder(editor)
+            editor.window?.makeKeyAndOrderFront(nil)
         }
     }
 
@@ -186,6 +189,12 @@ class NoteView: NSView {
         rendered.isHidden = false
         setRendered(Markdown.render(note.text, color: note.textColor))
         onTextEdited?()
+    }
+}
+
+class NonInteractiveTextView: NSTextView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        return nil
     }
 }
 

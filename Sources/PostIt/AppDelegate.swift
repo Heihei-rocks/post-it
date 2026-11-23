@@ -104,6 +104,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
+        let deleteItem = NSMenuItem(title: "Delete Note", action: #selector(deleteNote), keyEquivalent: "")
+        deleteItem.target = self
+        menu.addItem(deleteItem)
+
+        menu.addItem(NSMenuItem.separator())
+
         let quitItem = NSMenuItem(title: "Quit Post-It", action: #selector(quit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -186,6 +192,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persistNotes()
     }
 
+    @objc func deleteNote() {
+        guard !windows.isEmpty else { return }
+        let w = windows.last!
+        w.close()
+        windows.removeAll { $0.note.id == w.note.id }
+        notes.removeAll { $0.id == w.note.id }
+        persistNotes()
+    }
+
     @objc func quit() {
         persistNotes()
         NSApp.terminate(nil)
@@ -220,6 +235,7 @@ class NoteWindow: NSObject {
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         window.level = note.isPinned ? .floating : .normal
         view.onTextEdited = { [weak self] in
             self?.note.text = self?.view.note.text ?? ""
@@ -254,6 +270,8 @@ class NoteWindow: NSObject {
     func setPinned(_ on: Bool) {
         note.isPinned = on
         window.level = on ? .floating : .normal
+        window.collectionBehavior = on ? [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary] : []
+        if on { window.orderFront(nil) }
         appDelegate.persistNotes()
     }
 

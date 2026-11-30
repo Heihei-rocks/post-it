@@ -9,6 +9,8 @@ class NoteView: NSView {
     var onTextEdited: (() -> Void)?
 
     private let titleBarHeight: CGFloat = 26
+    private var dragStart: NSPoint?
+    private var dragOrigin: NSPoint?
 
     private let editor: EditableTextView
     private let rendered: NonInteractiveTextView
@@ -71,7 +73,17 @@ class NoteView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard event.clickCount == 1 else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let y = point.y
+
+        // Title bar area: start a window drag (only when not editing)
+        if y < titleBarHeight && !isEditing {
+            dragStart = NSEvent.mouseLocation
+            dragOrigin = window?.frame.origin
+            return
+        }
+
+        // Body area: enter edit mode
         if !isEditing {
             isEditing = true
             editor.string = note.text
@@ -80,7 +92,24 @@ class NoteView: NSView {
             rendered.isHidden = true
             window?.makeFirstResponder(editor)
             editor.window?.makeKeyAndOrderFront(nil)
+            editor.window?.makeKey()
         }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let dragStart, let dragOrigin, let window else { return }
+        let mouse = NSEvent.mouseLocation
+        let dx = mouse.x - dragStart.x
+        let dy = mouse.y - dragStart.y
+        var newOrigin = dragOrigin
+        newOrigin.x += dx
+        newOrigin.y += dy
+        window.setFrameOrigin(newOrigin)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        dragStart = nil
+        dragOrigin = nil
     }
 
     override func draw(_ dirtyRect: NSRect) {

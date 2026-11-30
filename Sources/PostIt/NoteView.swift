@@ -90,9 +90,9 @@ class NoteView: NSView {
             editor.textColor = note.textColor
             editor.isHidden = false
             rendered.isHidden = true
-            window?.makeFirstResponder(editor)
-            editor.window?.makeKeyAndOrderFront(nil)
-            editor.window?.makeKey()
+            let w = window
+            w?.makeKeyAndOrderFront(nil)
+            w?.makeFirstResponder(editor)
         }
     }
 

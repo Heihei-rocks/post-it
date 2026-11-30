@@ -2,6 +2,7 @@ import AppKit
 
 /// The post-it note view. Draws either a solid rectangle (default) or a
 /// PNG-style post-it with transparent background + pushpin (image mode).
+/// Uses a single NSTextView that toggles between raw edit mode and rendered markdown.
 class NoteView: NSView {
     var note: Note
     var imageMode: Bool { didSet { needsDisplay = true } }
@@ -12,47 +13,30 @@ class NoteView: NSView {
     private var dragStart: NSPoint?
     private var dragOrigin: NSPoint?
 
-    private let editor: EditableTextView
-    private let rendered: NonInteractiveTextView
+    private let textView: EditableTextView
 
     init(note: Note) {
         self.note = note
         self.imageMode = note.imageMode
-        self.editor = EditableTextView()
-        self.rendered = NonInteractiveTextView()
+        self.textView = EditableTextView()
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = .clear
 
-        editor.isEditable = true
-        editor.isSelectable = true
-        editor.isRichText = false
-        editor.font = NSFont.systemFont(ofSize: 13)
-        editor.textContainerInset = NSSize(width: 8, height: 8)
-        editor.isVerticallyResizable = true
-        editor.isHorizontallyResizable = false
-        editor.backgroundColor = .clear
-        editor.drawsBackground = false
-        editor.textColor = note.textColor
-        editor.delegate = self
+        textView.isEditable = false
+        textView.isSelectable = false
+        textView.isRichText = true
+        textView.font = NSFont.systemFont(ofSize: 13)
+        textView.textContainerInset = NSSize(width: 8, height: 8)
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.backgroundColor = .clear
+        textView.drawsBackground = false
+        textView.textColor = note.textColor
+        textView.delegate = self
 
-        rendered.isEditable = false
-        rendered.isSelectable = false
-        rendered.isRichText = true
-        rendered.font = NSFont.systemFont(ofSize: 13)
-        rendered.textContainerInset = NSSize(width: 8, height: 8)
-        rendered.isVerticallyResizable = true
-        rendered.isHorizontallyResizable = false
-        rendered.backgroundColor = .clear
-        rendered.drawsBackground = false
-        rendered.isHidden = false
-        rendered.isEditable = false
-        rendered.isSelectable = false
-
-        addSubview(rendered)
-        addSubview(editor)
-        editor.isHidden = true
-        rendered.textStorage?.setAttributedString(Markdown.render(note.text, color: note.textColor))
+        addSubview(textView)
+        setRendered(Markdown.render(note.text, color: note.textColor))
         updateLayout()
     }
 
@@ -67,9 +51,7 @@ class NoteView: NSView {
     private func updateLayout() {
         let pad: CGFloat = imageMode ? 30 : 6
         let bodyRect = NSRect(x: 0, y: titleBarHeight, width: bounds.width, height: max(0, bounds.height - titleBarHeight))
-        let inner = bodyRect.insetBy(dx: pad, dy: pad)
-        rendered.frame = inner
-        editor.frame = inner
+        textView.frame = bodyRect.insetBy(dx: pad, dy: pad)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -85,14 +67,7 @@ class NoteView: NSView {
 
         // Body area: enter edit mode
         if !isEditing {
-            isEditing = true
-            editor.string = note.text
-            editor.textColor = note.textColor
-            editor.isHidden = false
-            rendered.isHidden = true
-            let w = window
-            w?.makeKeyAndOrderFront(nil)
-            w?.makeFirstResponder(editor)
+            enterEditMode()
         }
     }
 
@@ -110,6 +85,47 @@ class NoteView: NSView {
     override func mouseUp(with event: NSEvent) {
         dragStart = nil
         dragOrigin = nil
+    }
+
+    private func enterEditMode() {
+        isEditing = true
+        textView.isEditable = true
+        textView.isSelectable = true
+        textView.isRichText = false
+        textView.font = NSFont.systemFont(ofSize: 13)
+        textView.textColor = note.textColor
+        textView.string = note.text
+        // Place cursor at end
+        let end = textView.string.count
+        let range = NSRange(location: end, length: 0)
+        textView.selectedRange = range
+        let w = window
+        w?.makeKeyAndOrderFront(nil)
+        w?.makeFirstResponder(textView)
+    }
+
+    func exitEditMode() {
+        note.text = textView.string
+        isEditing = false
+        textView.isEditable = false
+        textView.isSelectable = false
+        textView.isRichText = true
+        setRendered(Markdown.render(note.text, color: note.textColor))
+        onTextEdited?()
+    }
+
+    private func setRendered(_ attributed: NSAttributedString) {
+        textView.textStorage?.setAttributedString(attributed)
+        textView.needsDisplay = true
+    }
+
+    func refresh() {
+        if isEditing {
+            textView.string = note.text
+        } else {
+            setRendered(Markdown.render(note.text, color: note.textColor))
+        }
+        needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -168,7 +184,6 @@ class NoteView: NSView {
         ])
         grad?.draw(in: bodyPath, angle: -90)
 
-        // title bar (slightly darker strip)
         let titleRect = NSRect(x: bodyRect.minX, y: bodyRect.minY, width: bodyRect.width, height: titleBarHeight)
         let clipPath = NSBezierPath()
         clipPath.move(to: NSPoint(x: titleRect.minX, y: titleRect.maxY))
@@ -182,7 +197,6 @@ class NoteView: NSView {
         titleRect.fill()
         NSGraphicsContext.restoreGraphicsState()
 
-        // pushpin
         let pinCenter = NSPoint(x: r.midX, y: r.minY + 12)
         let pinR: CGFloat = 7
         let pinShadow = NSBezierPath(ovalIn: NSRect(x: pinCenter.x - pinR, y: pinCenter.y - pinR + 1.5, width: pinR * 2, height: pinR * 2))
@@ -196,42 +210,14 @@ class NoteView: NSView {
         NSColor.white.withAlphaComponent(0.6).setFill()
         NSBezierPath(ovalIn: NSRect(x: pinCenter.x - 3.5, y: pinCenter.y - 4.5, width: 4, height: 2.5)).fill()
     }
-
-    func setRendered(_ attributed: NSAttributedString) {
-        rendered.textStorage?.setAttributedString(attributed)
-        rendered.needsDisplay = true
-    }
-
-    func refresh() {
-        if isEditing {
-            editor.string = note.text
-        } else {
-            setRendered(Markdown.render(note.text, color: note.textColor))
-        }
-        needsDisplay = true
-    }
-
-    func finishEdit() {
-        note.text = editor.string
-        isEditing = false
-        editor.isHidden = true
-        rendered.isHidden = false
-        setRendered(Markdown.render(note.text, color: note.textColor))
-        onTextEdited?()
-    }
-}
-
-class NonInteractiveTextView: NSTextView {
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        return nil
-    }
 }
 
 class EditableTextView: NSTextView {
     override func keyDown(with event: NSEvent) {
         if let chars = event.charactersIgnoringModifiers, chars == " " || chars == "\n" || chars == "\r" {
+            // Space or Enter commits the edit and renders the markdown
             if let noteView = superview as? NoteView {
-                noteView.finishEdit()
+                noteView.exitEditMode()
             }
             return
         }
@@ -242,7 +228,7 @@ class EditableTextView: NSTextView {
 extension NoteView: NSTextViewDelegate {
     func textDidChange(_ notification: Notification) {
         if isEditing {
-            note.text = editor.string
+            note.text = textView.string
         }
     }
 }

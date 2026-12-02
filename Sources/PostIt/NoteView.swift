@@ -213,6 +213,17 @@ class NoteView: NSView {
 }
 
 class EditableTextView: NSTextView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // When not editing, let clicks pass through to the NoteView
+        if !isEditable { return nil }
+        return super.hitTest(point)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        // When editing, consume the event so the NoteView doesn't re-trigger
+        super.mouseDown(with: event)
+    }
+
     override func keyDown(with event: NSEvent) {
         if let chars = event.charactersIgnoringModifiers, chars == " " || chars == "\n" || chars == "\r" {
             // Space or Enter commits the edit and renders the markdown
